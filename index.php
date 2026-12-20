@@ -7,27 +7,31 @@
 
     header("Content-Type: application/json");
 
-    if (file_exists(CONFIG_PATH)) {
-        $json = file_get_contents(CONFIG_PATH);
-        $json_data = json_decode($json, true);
+    class HTTPError extends Exception {}
 
-        if ($json_data === null) {
-            http_response_code(500);
-            $result["status"] = "error";
-            $result["message"] = "Failed to read data from the config file (" . (string)json_last_error() . ")";
-            echo(json_encode($result));
+    try {
+        if (file_exists(CONFIG_PATH)) {
+            $json = file_get_contents(CONFIG_PATH);
+            $json_data = json_decode($json, true);
+
+            if ($json_data === null) {
+                throw new HTTPError("Failed to read data from the config file (" . (string)json_last_error() . ")", 422);
+            }
+        }
+        else {
+            throw new HTTPError("Missing config file", 500);
         }
     }
-    else {
+    catch (Throwable $error) {
         http_response_code(500);
         $result["status"] = "error";
-        $result["message"] = "Missing config file";
+        $result["message"] = "Server configuration error";
+        error_log("Error loading config - " . $error->getMessage());
         echo(json_encode($result));
+        exit;
     }
 
     $result = array();
-
-    class HTTPError extends Exception {}
 
     function validate_jwt_token($token, $secret) {
         if (!is_string($secret) || $secret === "") {
